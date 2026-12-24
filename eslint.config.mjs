@@ -1,11 +1,19 @@
-import {defineConfig} from "eslint/config";
+import css from "@eslint/css";
+import { defineConfig } from "eslint/config";
 import globals from "globals";
-import {flatConfigs as importX} from "eslint-plugin-import-x";
+import { flatConfigs as importX } from "eslint-plugin-import-x";
 import js from "@eslint/js";
 import json from "@eslint/json";
+import markdown from "@eslint/markdown";
 import stylistic from "@stylistic/eslint-plugin";
 
 export default defineConfig([
+  {
+    "files": ["**/*.css"],
+    "plugins": { css },
+    "extends": ["css/recommended"],
+    "language": "css/css"
+  },
   {
     "files": ["**/*.js"],
     "languageOptions": {
@@ -17,10 +25,7 @@ export default defineConfig([
     },
     "extends": [importX.recommended, js.configs.all, stylistic.configs.all],
     "rules": {
-      "@stylistic/array-element-newline": ["error", "consistent"],
       "@stylistic/dot-location": ["error", "property"],
-      "@stylistic/function-call-argument-newline": ["error", "consistent"],
-      "@stylistic/function-paren-newline": ["error", "consistent"],
       "@stylistic/implicit-arrow-linebreak": "off",
       "@stylistic/indent": ["error", 2],
       "@stylistic/multiline-comment-style": "off",
@@ -30,14 +35,14 @@ export default defineConfig([
       "@stylistic/nonblock-statement-body-position": "off",
       "@stylistic/padded-blocks": ["error", "never"],
       "@stylistic/quote-props": ["error", "consistent"],
-      "camelcase": ["error", {"allow": ["CMD_changeScene", "ms_busystatus"]}],
+      "camelcase": ["error", { "allow": ["CMD_changeScene", "ms_busystatus"] }],
       "capitalized-comments": "off",
       "complexity": ["warn", 25],
       "curly": "off",
       "default-case": "off",
-      "id-length": ["warn", {"exceptions": ["a", "b", "c", "e", "f", "i", "j", "k", "l", "p", "r", "t", "v"]}],
+      "id-length": ["warn", { "exceptions": ["a", "b", "c", "e", "f", "i", "j", "k", "l", "p", "r", "t", "v"] }],
       "init-declarations": "off",
-      "max-lines": ["warn", 550],
+      "max-lines": ["warn", 560],
       "max-lines-per-function": ["warn", 150],
       "max-params": ["warn", 5],
       "max-statements": ["warn", 70],
@@ -58,7 +63,7 @@ export default defineConfig([
           "props": true
         }
       ],
-      "no-plusplus": ["error", {"allowForLoopAfterthoughts": true}],
+      "no-plusplus": ["error", { "allowForLoopAfterthoughts": true }],
       "no-ternary": "off",
       "no-warning-comments": "warn",
       "one-var": "off",
@@ -78,14 +83,21 @@ export default defineConfig([
     },
     "extends": [importX.recommended, js.configs.all, stylistic.configs.all],
     "rules": {
-      "@stylistic/array-element-newline": ["error", "consistent"],
       "@stylistic/indent": ["error", 2],
-      "@stylistic/object-property-newline": ["error", {"allowAllPropertiesOnSameLine": true}],
-      "import-x/no-unresolved": ["error", {"ignore": ["eslint/config"]}],
+      "import-x/no-unresolved": ["error", { "ignore": ["eslint/config"] }],
       "no-magic-numbers": "off",
       "one-var": "off",
       "sort-keys": "off"
     }
   },
-  {"files": ["**/*.json"], "ignores": ["package-lock.json"], "plugins": {json}, "extends": ["json/recommended"], "language": "json/json"}
+  {
+    "files": ["**/*.md"],
+    "plugins": { markdown },
+    "extends": ["markdown/recommended"],
+    "language": "markdown/gfm",
+    "rules": {
+      "markdown/no-duplicate-headings": ["error", { "checkSiblingsOnly": true }]
+    }
+  },
+  { "files": ["**/*.json"], "ignores": ["package-lock.json"], "plugins": { json }, "extends": ["json/recommended"], "language": "json/json" }
 ]);

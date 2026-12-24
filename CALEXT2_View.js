@@ -1,7 +1,9 @@
-/* global Log Slot ViewCurrent ViewUpcoming ViewMonth ViewDaily ViewWeekly ViewMonthly ViewWeek ViewLegend */
-/* global dayjs */
-// eslint-disable-next-line no-unused-vars
-class View {
+import { Slot } from "./CALEXT2_Slot.js";
+
+const Log = globalThis.Log;
+const dayjs = globalThis.dayjs;
+
+export class View {
   constructor (config, events) {
     this.config = config;
     this.locale = config.locale;
@@ -15,29 +17,6 @@ class View {
     this.calendars = config.calendars;
     this.createDom();
     this.calendars = this.assignEvents([].concat(events));
-  }
-
-  static makeByName (config, events) {
-    switch (config.mode) {
-      case "current":
-        return new ViewCurrent(config, events);
-      case "upcoming":
-        return new ViewUpcoming(config, events);
-      case "month":
-        return new ViewMonth(config, events);
-      case "daily":
-        return new ViewDaily(config, events);
-      case "weekly":
-        return new ViewWeekly(config, events);
-      case "monthly":
-        return new ViewMonthly(config, events);
-      case "week":
-        return new ViewWeek(config, events);
-      case "legend":
-        return new ViewLegend(config, events);
-      default:
-        return new ViewWeek(config, events);
-    }
   }
 
   assignEvents (events) {
@@ -55,7 +34,7 @@ class View {
     const hasIconMap = this.config.iconMap && Object.keys(this.config.iconMap).length > 0;
     if (typeof this.config.transform === "function" || hasIconMap) {
       return events.map((e) => {
-        let event = {...e};
+        let event = { ...e };
         if (typeof this.config.transform === "function") {
           event = this.config.transform(event);
         }
@@ -104,7 +83,7 @@ class View {
   }
 
   filterEvents (events) {
-    const {calendars} = this;
+    const { calendars } = this;
     const calendarFilter =
       Array.isArray(calendars) && calendars.length > 0
         ? (e) => calendars.indexOf(e.calendarName) >= 0
@@ -141,7 +120,7 @@ class View {
 
   drawDom () {
     const container = View.getRegionDom(this.config.position);
-    const {children} = container;
+    const { children } = container;
     const order = this.config.positionOrder;
     if (order === -1) {
       container.appendChild(this.moduleDom);
@@ -317,7 +296,7 @@ class View {
   }
 
   getStartDay () {
-    const {fromNow} = this.config;
+    const { fromNow } = this.config;
     let now = dayjs();
     if (this.locale) now = now.locale(this.locale);
     return now.add(fromNow, this.slotUnit).startOf("day");

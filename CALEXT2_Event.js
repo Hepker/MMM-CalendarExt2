@@ -1,6 +1,7 @@
-/* global dayjs */
-// eslint-disable-next-line no-unused-vars
-class Event {
+const dayjs = globalThis.dayjs;
+const IconHelpers = globalThis.IconHelpers;
+
+export class CalendarEvent {
   constructor (data, slot) {
     this.data = data;
     this.locale = slot.locale;
@@ -45,17 +46,8 @@ class Event {
     return 0;
   }
 
-  /*
-   * TODO: To implement
-
-      DrawSleeve(slot, sleeve) {
-      ...
-      }
-
-   */
-
   makeEventDom () {
-    const {locale} = this;
+    const { locale } = this;
     const now = locale ? dayjs().locale(locale) : dayjs();
 
     const isEventMultiSlots = (event, mESX, mEEX, mSSX, mSEX) => {
@@ -119,14 +111,14 @@ class Event {
     eventDom.dataset.location = event.location;
     eventDom.dataset.busystatus = event.ms_busystatus;
     eventDom.dataset.description = event.description;
-    Event.applyCategories(event, eventDom, null);
+    CalendarEvent.applyCategories(event, eventDom, null);
 
     const mainDom = document.createElement("div");
     mainDom.classList.add("eventMain");
     if (event.icon) {
       const iconDom = document.createElement("iconify-icon");
       iconDom.classList.add("eventIcon");
-      iconDom.setAttribute("icon", Event.normalizeIconName(event.icon));
+      iconDom.setAttribute("icon", IconHelpers.normalizeIconName(event.icon));
       mainDom.appendChild(iconDom);
     }
     const title = document.createElement("div");
@@ -147,7 +139,7 @@ class Event {
     location.classList.add("eventLocation");
     location.innerHTML = event.location;
     subDom.appendChild(location);
-    Event.applyCategories(event, null, subDom);
+    CalendarEvent.applyCategories(event, null, subDom);
 
     // Add attendees if present and enabled
     if (this.showAttendees && event.attendees && event.attendees.length > 0) {
@@ -176,25 +168,6 @@ class Event {
     return eventDom;
   }
 
-  /**
-   * Normalize icon name from legacy Iconify v1 format (prefix-name) to v2+
-   * format (prefix:name). If the name already contains ":", it is returned
-   * as-is to support the modern format directly.
-   * TODO: Remove this backwards-compatibility function after a suitable deprecation period (so maybe in 2028).
-   * @param {string} name - The icon name to normalize
-   * @returns {string} Normalized icon name with ":" separator
-   */
-  static normalizeIconName (name) {
-    if (name.includes(":")) return name;
-    const dashIndex = name.indexOf("-");
-    if (dashIndex > 0) {
-      const converted = `${name.substring(0, dashIndex)}:${name.substring(dashIndex + 1)}`;
-      // eslint-disable-next-line no-console
-      console.warn(`[CALEXT2] Deprecated icon name format "${name}" — use "${converted}" instead (prefix:name).`);
-      return converted;
-    }
-    return name;
-  }
 
   /**
    * Applies category CSS classes and data-attribute to eventDom,
@@ -225,7 +198,7 @@ class Event {
   }
 
   createEventTime () {
-    const {locale} = this;
+    const { locale } = this;
     const event = this.data;
     const makeEventTime = (innerHTML, classNameString) => {
       const div = document.createElement("div");

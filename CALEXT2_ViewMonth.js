@@ -1,7 +1,8 @@
-/* global dayjs */
-/* global ViewCell */
-// eslint-disable-next-line no-unused-vars
-class ViewMonth extends ViewCell {
+import { ViewCell } from "./CALEXT2_ViewCell.js";
+
+const dayjs = globalThis.dayjs;
+
+export class ViewMonth extends ViewCell {
   getSlotCount () {
     const startDay = this.getStartDay();
     const endDay = this.getEndWeek();
@@ -10,7 +11,7 @@ class ViewMonth extends ViewCell {
   }
 
   getStartDay () {
-    const {fromNow} = this.config;
+    const { fromNow } = this.config;
     let now = dayjs();
     if (this.locale) {
       now = now.locale(this.locale);
@@ -19,7 +20,7 @@ class ViewMonth extends ViewCell {
   }
 
   getEndWeek () {
-    const {fromNow} = this.config;
+    const { fromNow } = this.config;
     let now = dayjs();
     if (this.locale) {
       now = now.locale(this.locale);
@@ -30,7 +31,7 @@ class ViewMonth extends ViewCell {
   makeSlots () {
     super.makeSlots();
     if (this.config.monthFormat) {
-      const {fromNow} = this.config;
+      const { fromNow } = this.config;
       let now = dayjs();
       if (this.locale) now = now.locale(this.locale);
       now.add(fromNow, "month").startOf("month");

@@ -1,5 +1,7 @@
-/* eslint-disable no-eval */
-/* global Module Scene config dayjs */
+/* global Module config dayjs Log */
+
+const MINIMUM_INTERVAL = 1000;
+const MINIMUM_SCAN_INTERVAL = 60_000;
 
 Module.register("MMM-CalendarExt2", {
   predefined: {
@@ -105,8 +107,7 @@ Module.register("MMM-CalendarExt2", {
       icon: "",
       className: "",
       auth: {},
-      // eslint-disable-next-line no-unused-vars
-      filter: (event) => true // you can make a filter to include/exclude specific events per calendar
+      filter: () => true // you can make a filter to include/exclude specific events per calendar
     },
     scene: {
       name: "",
@@ -121,8 +122,7 @@ Module.register("MMM-CalendarExt2", {
       positionOrder: -1,
       title: "", // ???
       calendars: [],
-      // eslint-disable-next-line no-unused-vars
-      filter: (event) => true,
+      filter: () => true,
       sort: (a, b) => a.startDate - b.startDate,
       transform: (event) => event,
       iconMap: {},
@@ -225,6 +225,7 @@ Module.register("MMM-CalendarExt2", {
   getScripts () {
     const scripts = [
       this.file("lib/slot-date-helpers.js"),
+      this.file("lib/icon-helpers.js"),
       this.file("node_modules/dayjs/dayjs.min.js"),
       this.file("node_modules/dayjs/plugin/utc.js"),
       this.file("node_modules/dayjs/plugin/timezone.js"),
@@ -246,25 +247,7 @@ Module.register("MMM-CalendarExt2", {
       scripts.push(this.file(`node_modules/dayjs/locale/${locale}.js`));
     }
 
-    scripts.push(
-      "CALEXT2_Scene.js",
-      "CALEXT2_View.js",
-      "CALEXT2_Event.js",
-      "CALEXT2_Slot.js",
-      "CALEXT2_CellSlot.js",
-      "CALEXT2_WeekSlot.js",
-      "CALEXT2_ViewAgenda.js",
-      "CALEXT2_ViewCell.js",
-      "CALEXT2_ViewCurrent.js",
-      "CALEXT2_ViewPeriod.js",
-      "CALEXT2_ViewDaily.js",
-      "CALEXT2_ViewMonth.js",
-      "CALEXT2_ViewMonthly.js",
-      "CALEXT2_ViewUpcoming.js",
-      "CALEXT2_ViewWeek.js",
-      "CALEXT2_ViewWeekly.js",
-      "CALEXT2_Legend.js"
-    );
+    scripts.push(this.file("CALEXT2_Frontend.js"));
 
     if (this.config.iconify === null) {
       scripts.push(this.file("node_modules/iconify-icon/dist/iconify-icon.min.js"));
@@ -336,22 +319,57 @@ Module.register("MMM-CalendarExt2", {
       ...this.predefined.notifications,
       ...this.config.notifications
     };
+    this.config.defaultSet.calendar = {
+      ...this.config.defaultSet.calendar,
+      scanInterval: this.getNumericIntervalOrDefault(
+        "defaultSet.calendar.scanInterval",
+        this.config.defaultSet.calendar?.scanInterval ?? this.predefined.calendar.scanInterval,
+        this.predefined.calendar.scanInterval,
+        MINIMUM_SCAN_INTERVAL
+      )
+    };
 
-    if (typeof this.config.firstDrawingDelay === "string") {
-      this.config.firstDrawingDelay = eval(this.config.firstDrawingDelay);
-    }
-
-    if (typeof this.config.updateInterval === "string") {
-      this.config.updateInterval = eval(this.config.updateInterval);
-    }
-
-    if (typeof this.config.rotateInterval === "string") {
-      this.config.rotateInterval = eval(this.config.rotateInterval);
-    }
+    this.config.firstDrawingDelay = this.getNumericIntervalOrDefault(
+      "firstDrawingDelay",
+      this.config.firstDrawingDelay,
+      this.defaults.firstDrawingDelay
+    );
+    this.config.updateInterval = this.getNumericIntervalOrDefault(
+      "updateInterval",
+      this.config.updateInterval,
+      this.defaults.updateInterval,
+      MINIMUM_INTERVAL
+    );
+    this.config.rotateInterval = this.getNumericIntervalOrDefault(
+      "rotateInterval",
+      this.config.rotateInterval,
+      this.defaults.rotateInterval,
+      MINIMUM_INTERVAL,
+      true
+    );
 
     this.initBasicObjects(this.config.calendars, "calendar");
     this.initBasicObjects(this.config.views, "view", this.predefined.views);
     this.initBasicObjects(this.config.scenes, "scene");
+  },
+
+  /**
+   * Logs invalid intervals and returns the configured fallback.
+   * @param {string} name - Config path to include in the error message.
+   * @param {unknown} value - Interval value to validate.
+   * @param {number} fallback - Valid interval to use when validation fails.
+   * @param {number} [minimum=0] - Minimum allowed interval in milliseconds.
+   * @param {boolean} [allowZero=false] - Whether zero bypasses the minimum.
+   * @returns {number} The valid interval or the fallback.
+   */
+  getNumericIntervalOrDefault (name, value, fallback, minimum = 0, allowZero = false) {
+    const isBelowMinimum = value < minimum && !(allowZero && value === 0);
+    if (!Number.isFinite(value) || isBelowMinimum) {
+      const requirement = allowZero ? `0 or at least ${minimum}` : `at least ${minimum}`;
+      Log.error(`[CALEXT2] Invalid ${name}; expected ${requirement} milliseconds. Using default ${fallback}.`);
+      return fallback;
+    }
+    return value;
   },
 
   initBasicObjects (arrs, type, predefinedMode = null) {
@@ -370,13 +388,18 @@ Module.register("MMM-CalendarExt2", {
           ...arrs[i]
         };
       }
+      if (type === "calendar") {
+        arrs[i].scanInterval = this.getNumericIntervalOrDefault(
+          `calendars[${i}].scanInterval`,
+          arrs[i].scanInterval,
+          this.config.defaultSet.calendar.scanInterval,
+          MINIMUM_SCAN_INTERVAL
+        );
+      }
       if (!arrs[i].locale && type === "view")
         arrs[i].locale = this.config.locale;
       if (arrs[i].filter && type === "calendar") {
-        arrs[i].filter = JSON.stringify({filter: arrs[i].filter.toString()});
-      }
-      if (typeof arrs[i].scanInterval === "string") {
-        arrs[i].scanInterval = eval(arrs[i].scanInterval);
+        arrs[i].filter = JSON.stringify({ filter: arrs[i].filter.toString() });
       }
     }
   },
@@ -422,18 +445,20 @@ Module.register("MMM-CalendarExt2", {
     }
   },
 
-  work (sceneUid = null) {
+  async work (sceneUid = null) {
     const uid = sceneUid === null ? this.currentSceneUid : sceneUid;
     this.currentSceneUid = uid;
     if (!this.showing) {
       return false;
     }
 
+    await globalThis.CALEXT2SceneReady;
+
     clearTimeout(this.rotateTimer);
     this.rotateTimer = null;
 
     if (this.currentScene) this.currentScene.clearViews();
-    this.currentScene = new Scene(uid, this.config);
+    this.currentScene = new globalThis.Scene(uid, this.config);
     setTimeout(() => {
       this.currentScene.draw(this.events);
     }, 500);
@@ -478,7 +503,7 @@ Module.register("MMM-CalendarExt2", {
   },
 
   sceneNext () {
-    const {nextUid} = this.currentScene;
+    const { nextUid } = this.currentScene;
     this.work(nextUid);
     return true;
   },
@@ -508,7 +533,7 @@ Module.register("MMM-CalendarExt2", {
   },
 
   eventQuery (payload) {
-    let events = this.events.map((e) => ({...e}));
+    let events = this.events.map((e) => ({ ...e }));
     if (typeof payload.filter === "function") {
       events = events.filter(payload.filter);
     }

@@ -1,6 +1,10 @@
-/* global dayjs SlotDateHelpers View WeekSlot */
-// eslint-disable-next-line no-unused-vars
-class ViewCell extends View {
+import { View } from "./CALEXT2_View.js";
+import { WeekSlot } from "./CALEXT2_WeekSlot.js";
+
+const dayjs = globalThis.dayjs;
+const SlotDateHelpers = globalThis.SlotDateHelpers;
+
+export class ViewCell extends View {
   constructor (config, events) {
     super(config, events);
     this.slotUnit = "week";
@@ -18,7 +22,7 @@ class ViewCell extends View {
   }
 
   getSlotPeriods () {
-    const {showWeekends, weekStart} = this.config;
+    const { showWeekends, weekStart } = this.config;
     // Offset of first workday from weekStart (Mon is always the first workday):
     // weekStart=1 (Mon): Mon = offset 0; weekStart=0 (Sun): Mon = offset 1
     const firstWorkDayOffset = weekStart === 0 ? 1 : 0;
@@ -47,7 +51,7 @@ class ViewCell extends View {
   }
 
   getSubSlotPeriods (start) {
-    const {showWeekends, weekStart} = this.config;
+    const { showWeekends, weekStart } = this.config;
     const firstWorkDayOffset = weekStart === 0 ? 1 : 0;
     const days = showWeekends ? 7 : 5;
     const periods = [];
@@ -110,11 +114,6 @@ class ViewCell extends View {
     const startDay = this.locale ? dayjs(start).locale(this.locale) : dayjs(start);
     weeks.innerHTML = startDay.format(this.config.weeksFormat);
     return weeks;
-  }
-
-  // eslint-disable-next-line class-methods-use-this, no-unused-vars
-  adjustSlotWidth (slotDom, count) {
-    // if (this.config.type == "row") slotDom.style.width = ((100 / count) - 0.25) + "%"
   }
 
   makeSlotHeader (slot) {

@@ -1,7 +1,15 @@
-/* global CellSlot Slot */
-/* global dayjs */
-// eslint-disable-next-line no-unused-vars
-class WeekSlot extends Slot {
+import {
+  getDayEventCounts,
+  getDayOverflowCounts,
+  getOccupyBin,
+  getOccupyRange,
+  getOccupyRows
+} from "./lib/week-layout.mjs";
+import { CalendarEvent } from "./CALEXT2_Event.js";
+import { CellSlot } from "./CALEXT2_CellSlot.js";
+import { Slot } from "./CALEXT2_Slot.js";
+
+export class WeekSlot extends Slot {
   constructor (view, period, seq = 0) {
     super(view, period, seq);
     this.useEventTimeRelative = false;
@@ -45,7 +53,6 @@ class WeekSlot extends Slot {
         end: c.end,
         startX: c.start.unix(),
         endX: c.end.unix(),
-        eventCount: 0,
         left: cR.left
       });
     }
@@ -53,7 +60,7 @@ class WeekSlot extends Slot {
   }
 
   makeCellEvent (data) {
-    const event = new Event(data, this);
+    const event = new CalendarEvent(data, this);
     return event.dom;
   }
 
@@ -71,90 +78,44 @@ class WeekSlot extends Slot {
     const fcs = this.contentDom.querySelectorAll(".cellSlot");
     const positions = [...fcs].map((dom) => dom.getBoundingClientRect());
 
-    const getOccupyBin = (event, dayPeriods) => {
-      const dayEnd = dayPeriods[dayPeriods.length - 1].endX;
-      const dayStart = dayPeriods[0].startX;
-      const eventStart = event.startDate;
-      const eventEnd = event.endDate;
-      const stX = eventStart < dayStart ? dayStart : eventStart;
-      const etX = eventEnd > dayEnd ? dayEnd : eventEnd;
-      let ob = 0;
-      for (let i = 0; i < dayPeriods.length; i++) {
-        const periodStart = dayPeriods[i].startX;
-        const periodEnd = dayPeriods[i].endX;
-        if (
-          (stX >= periodStart && stX < periodEnd) ||
-          (etX >= periodStart && etX < periodEnd) ||
-          (stX <= periodStart && etX >= periodEnd)
-        ) {
-          ob += 2 ** i;
-        }
-      }
-      return ob;
-    };
-
     const dayPeriods = this.getDayPeriods();
-    const {timelineDom} = this;
-    const timelines = [];
+    const { timelineDom } = this;
+    const occupancies = this.events.map((event) => getOccupyBin(event, dayPeriods));
+    const eventCounts = getDayEventCounts(occupancies, dayPeriods.length);
+    const { rowMasks, rowIndexes } = getOccupyRows(occupancies);
+    const timelineDoms = [];
     let tlDom;
     for (let j = 0; j < this.events.length; j++) {
       const event = this.events[j];
-      const occu = getOccupyBin(event, dayPeriods);
+      const occu = occupancies[j];
 
       if (occu > 0) {
-        let inserted = false;
-        const occuStr = (2 ** dayPeriods.length + occu)
-          .toString(2)
-          .slice(1)
-          .split("")
-          .reverse()
-          .join("");
-        for (let k = 0; k < dayPeriods.length; k++) {
-          const dp = dayPeriods[k];
-          if (
-            dayjs.unix(event.startDate).isBefore(dp.end) &&
-            dayjs.unix(event.endDate).isAfter(dp.start)
-          ) {
-            dayPeriods[k].eventCount += 1;
-          }
-        }
-
+        const { startColumn, span } = getOccupyRange(occu);
         const eventDom = this.makeCellEvent(event);
-        const pos = occuStr.search("1");
-        const dayDuration = occuStr.split("1").length - 1;
-        const endPos = pos + dayDuration - 1;
+        const endColumn = startColumn + span - 1;
 
-        const left = positions[pos].left - parentPosition.left;
+        const left = positions[startColumn].left - parentPosition.left;
         const width =
-          positions[endPos].left -
-          positions[pos].left +
-          positions[endPos].width;
+          positions[endColumn].left -
+          positions[startColumn].left +
+          positions[endColumn].width;
         eventDom.style.left = `${left}px`;
         eventDom.style.width = `${width - this.slotSpaceRight}px`;
         eventDom.style.boxSizing = "border-box";
 
-        for (let k = 0; k < timelines.length; k++) {
-          const tl = timelines[k];
-          // eslint-disable-next-line no-bitwise
-          if ((tl & occu) < 1) {
-            const tlDoms = timelineDom.querySelectorAll(".timelineSleeve");
-            tlDom = tlDoms[k];
-            // eslint-disable-next-line no-bitwise, operator-assignment
-            timelines[k] = timelines[k] | occu;
-            tlDom.appendChild(eventDom);
-            inserted = true;
-            break;
-          }
-        }
-        if (!inserted) {
-          timelines.push(occu);
+        const rowIndex = rowIndexes[j];
+        tlDom = timelineDoms[rowIndex];
+        if (!tlDom) {
           tlDom = document.createElement("div");
           tlDom.classList.add("timelineSleeve");
-          tlDom.appendChild(eventDom);
+          timelineDoms[rowIndex] = tlDom;
           timelineDom.appendChild(tlDom);
         }
-        timelineDom.dataset.occupy = timelines;
+        tlDom.appendChild(eventDom);
       }
+    }
+    if (rowMasks.length > 0) {
+      timelineDom.dataset.occupy = rowMasks;
     }
 
     if (this.maxHeight === "auto") {
@@ -170,10 +131,17 @@ class WeekSlot extends Slot {
         tlDom[l].style.display = "none";
       }
       const td = this.contentDom.querySelectorAll(".cellSlot .slotFooter");
+      const overflowCounts = getDayOverflowCounts({
+        occupancies,
+        rowIndexes,
+        "dayCount": dayPeriods.length,
+        "visibleRowCount": shown
+      });
       for (let l = 0; l < dayPeriods.length; l++) {
-        const he = dayPeriods[l].eventCount - shown;
-        if (he > 0) {
-          td[l].innerHTML = `+ ${he}`;
+        if (overflowCounts[l] > 0) {
+          td[l].innerHTML = `+ ${overflowCounts[l]}`;
+        } else if (eventCounts[l] > 0) {
+          td[l].innerHTML = "";
         }
       }
     }
